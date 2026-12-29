@@ -1,0 +1,22 @@
+# A Cornell-style box, 2 units on each side and centered on the origin.
+# The front (+z) is open and the camera looks in through it.
+image  400 400
+camera 0 0 3.8   0 0 0   0 1 0   40     # from, look at, up, vertical field of view
+
+material white  lambertian 0.73 0.73 0.73
+material red    lambertian 0.65 0.05 0.05
+material green  lambertian 0.12 0.45 0.15
+material lamp   emissive   15 15 15
+material steel  metal      0.8 0.8 0.85  0.05
+material glass  dielectric 1.5
+
+# quad: one corner, then the two sides leaving that corner
+quad -1 -1 -1    2 0 0    0 0 2   white    # floor
+quad -1  1 -1    2 0 0    0 0 2   white    # ceiling
+quad -1 -1 -1    2 0 0    0 2 0   white    # back wall
+quad -1 -1 -1    0 0 2    0 2 0   red      # left wall
+quad  1 -1 -1    0 0 2    0 2 0   green    # right wall
+quad -0.25 0.99 -0.25   0.5 0 0   0 0 0.5   lamp
+
+sphere -0.42 -0.62 -0.35  0.38  steel
+sphere  0.42 -0.62  0.25  0.38  glass

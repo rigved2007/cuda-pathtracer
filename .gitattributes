@@ -1,0 +1,3 @@
+# Scripts are edited on Windows but run in Linux, so force LF line endings.
+* text=auto eol=lf
+*.png binary

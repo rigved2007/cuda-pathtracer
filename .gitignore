@@ -1,0 +1,5 @@
+build*/
+assets/
+out/
+*.png
+!docs/renders/*.png

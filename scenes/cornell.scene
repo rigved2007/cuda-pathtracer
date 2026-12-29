@@ -12,11 +12,17 @@ material glass  dielectric 1.5
 
 # quad: one corner, then the two sides leaving that corner
 quad -1 -1 -1    2 0 0    0 0 2   white    # floor
-quad -1  1 -1    2 0 0    0 0 2   white    # ceiling
 quad -1 -1 -1    2 0 0    0 2 0   white    # back wall
 quad -1 -1 -1    0 0 2    0 2 0   red      # left wall
 quad  1 -1 -1    0 0 2    0 2 0   green    # right wall
-quad -0.25 0.99 -0.25   0.5 0 0   0 0 0.5   lamp
+
+# The lamp fills a hole in the ceiling. Hanging it just below a solid ceiling would
+# light the narrow gap extremely brightly and cause fireflies (see docs/DESIGN.md).
+quad -0.25 1 -0.25    0.5  0 0   0 0 0.5    lamp
+quad -1    1 -1       0.75 0 0   0 0 2      white    # ceiling, left of the lamp
+quad  0.25 1 -1       0.75 0 0   0 0 2      white    # ceiling, right of the lamp
+quad -0.25 1 -1       0.5  0 0   0 0 0.75   white    # ceiling, behind the lamp
+quad -0.25 1  0.25    0.5  0 0   0 0 0.75   white    # ceiling, in front of the lamp
 
 sphere -0.42 -0.62 -0.35  0.38  steel
 sphere  0.42 -0.62  0.25  0.38  glass

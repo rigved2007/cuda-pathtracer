@@ -143,6 +143,23 @@ private:
         scene_.triangles.push_back({corner, opposite, corner + side_b, material});
     }
 
+    void collect_lamps() {
+        for (std::size_t i = 0; i < scene_.spheres.size(); ++i) {
+            if (is_emissive(scene_.spheres[i].material)) {
+                scene_.lamps.push_back({true, static_cast<int>(i)});
+            }
+        }
+        for (std::size_t i = 0; i < scene_.triangles.size(); ++i) {
+            if (is_emissive(scene_.triangles[i].material)) {
+                scene_.lamps.push_back({false, static_cast<int>(i)});
+            }
+        }
+    }
+
+    bool is_emissive(int material) const {
+        return scene_.materials[material].type == MaterialType::Emissive;
+    }
+
     // The camera needs the image's aspect ratio, and the file may give the two in
     // either order, so the camera is built once everything has been read.
     Scene finish() {
@@ -151,6 +168,7 @@ private:
         const float aspect = static_cast<float>(scene_.width) / static_cast<float>(scene_.height);
         scene_.camera =
             make_camera(camera_.from, camera_.at, camera_.up, camera_.vertical_fov, aspect);
+        collect_lamps();
         return scene_;
     }
 

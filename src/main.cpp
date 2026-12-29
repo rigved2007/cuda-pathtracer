@@ -11,15 +11,15 @@ namespace {
 
 const char* const kUsage =
     "usage: pt --scene <file> [--spp N] [--mode cpu|megakernel|wavefront]\n"
-    "          [--bvh none|cpu_sah|lbvh] [--seed N] [--out img.png]\n";
+    "          [--bvh none|cpu_sah|lbvh] [--shadow-rays on|off] [--seed N]\n"
+    "          [--out img.png]\n";
 
 struct Options {
     std::string scene;
     std::string mode = "cpu";
     std::string bvh = "none";
     std::string out = "img.png";
-    int samples_per_pixel = 64;
-    int seed = 0;
+    RenderSettings render;
 };
 
 int parse_int(const std::string& flag, const std::string& text, int minimum) {
@@ -37,6 +37,12 @@ int parse_int(const std::string& flag, const std::string& text, int minimum) {
     return value;
 }
 
+bool parse_on_off(const std::string& flag, const std::string& text) {
+    if (text == "on") return true;
+    if (text == "off") return false;
+    throw std::runtime_error(flag + " needs 'on' or 'off', got '" + text + "'");
+}
+
 Options parse_options(int argc, char** argv) {
     Options options;
     for (int i = 1; i < argc; i += 2) {
@@ -47,8 +53,9 @@ Options parse_options(int argc, char** argv) {
         else if (flag == "--mode") options.mode = value;
         else if (flag == "--bvh") options.bvh = value;
         else if (flag == "--out") options.out = value;
-        else if (flag == "--spp") options.samples_per_pixel = parse_int(flag, value, 1);
-        else if (flag == "--seed") options.seed = parse_int(flag, value, 0);
+        else if (flag == "--spp") options.render.samples_per_pixel = parse_int(flag, value, 1);
+        else if (flag == "--seed") options.render.seed = parse_int(flag, value, 0);
+        else if (flag == "--shadow-rays") options.render.shadow_rays = parse_on_off(flag, value);
         else throw std::runtime_error("unknown option '" + flag + "'");
     }
     if (options.scene.empty()) throw std::runtime_error("--scene is required");
@@ -69,10 +76,10 @@ void run(const Options& options) {
     std::printf("scene:   %zu spheres, %zu triangles, %dx%d\n", scene.spheres.size(),
                 scene.triangles.size(), scene.width, scene.height);
 
-    const RenderResult result = render_cpu(scene, options.samples_per_pixel, options.seed);
-    const double paths =
-        static_cast<double>(scene.width) * scene.height * options.samples_per_pixel;
-    std::printf("render:  %.1f ms at %d spp\n", result.milliseconds, options.samples_per_pixel);
+    const RenderResult result = render_cpu(scene, options.render);
+    const int samples = options.render.samples_per_pixel;
+    const double paths = static_cast<double>(scene.width) * scene.height * samples;
+    std::printf("render:  %.1f ms at %d spp\n", result.milliseconds, samples);
     std::printf("rays:    %.1f million (%.2f per path)\n", result.ray_count / 1e6,
                 result.ray_count / paths);
     // rays per ms / 1000 = millions of rays per second

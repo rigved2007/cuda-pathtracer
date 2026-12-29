@@ -117,7 +117,67 @@ for any number of threads.
   must average 1. Any light lost or gained in the loop shows up here.
 * Same seed, same image.
 
-### Scene format
+## Milestone 1b: shadow rays
+
+### Problem
+
+From the middle of the Cornell box floor, a random bounce hits the lamp about 1
+time in 50. Most samples return little and a few return a lot, and that
+disagreement between samples is what noise is.
+
+### Aiming at the lamps (`src/render/direct_light.h`)
+
+At every matte hit, `sample_direct_light` picks a random lamp and a random point
+on it, and sends one *shadow ray* to see whether anything is in the way. If the
+view is clear it returns
+
+    (color / pi) * lamp color * cos(surface) * cos(lamp) * lamp area / distance^2 * lamp count
+
+* `color / pi` is the BRDF of a matte surface.
+* The cosines, area and distance say how much of the surface's view the lamp
+  fills. A random bounce accounts for this by *rarely hitting* small lamps. An aimed
+  ray always gets there, so the factor has to be written out.
+* `lamp count` is 1 / (probability of picking this lamp).
+
+A "lamp" is one glowing sphere or triangle, so a square lamp counts as two.
+
+This technique is also called next-event estimation.
+
+### New path state (`src/render/trace_path.h`)
+
+Light can now be found at every matte hit, so the loop carries a running total,
+`radiance`. It also carries `count_lamps`. After a matte bounce, running into a lamp
+must add nothing, because the shadow ray has already covered it. Lamps count when
+seen directly by the camera, or after metal or glass, which send no shadow rays.
+
+### Two details that are easy to get wrong
+
+* **The shadow ray must stop just short of the lamp.** The lamp itself sits at the
+  end of the ray, and rounding can place that hit slightly before the end. The lamp
+  then blocks its own light at random (about 20% of it in the grey furnace test).
+  The margin must be larger than the rounding error: near 2, neighbouring floats are
+  about 0.0000002 apart, so subtracting 1e-12 changes nothing.
+* **Lamps glow on both sides**, so the lamp's cosine uses its absolute value.
+
+### Known weakness: surfaces very close to a lamp
+
+`1 / distance^2` has no upper limit, so a surface almost touching a lamp can return
+an enormous value: a *firefly*, one far too bright pixel. The Cornell scene first
+had its lamp 0.01 below the ceiling. Typical pixels were much cleaner with shadow
+rays, but fireflies from that gap made the overall (RMS) error *worse* than without
+them. Building the lamp into the ceiling removes the gap.
+
+The general cure is multiple importance sampling (MIS), which weights both ways of
+finding a lamp by how well each suits the situation. Rejected for now to keep the
+reference renderer simple.
+
+### Test
+
+`--shadow-rays off` brings back milestone 1a. Both methods must give the same
+average image, which the tests check on a scene with lamps of different shapes,
+sizes and colors.
+
+## Scene format
 
 One item per line; `#` starts a comment. A material must be defined before use.
 

@@ -171,6 +171,20 @@ The general cure is multiple importance sampling (MIS), which weights both ways 
 finding a lamp by how well each suits the situation. Rejected for now to keep the
 reference renderer simple.
 
+### Known weakness: bright dots from metal and glass
+
+At low sample counts the Cornell image still has bright dots. They come from paths
+that go matte surface -> metal or glass -> lamp. Shadow rays cannot find that light
+(glass blocks them, and metal would have to be aimed at just right), so it is still
+found by chance, as in 1a: rarely, and at full lamp brightness. Making both balls
+matte removes practically all of the dots.
+
+The light is real, and the dots average out into the bright spot under the glass
+ball and faint reflections on the walls. They fade with more samples. Rejected:
+clamping bright samples, which hides the dots by throwing real light away. A
+reference image must not do that. MIS would not help much here either, since a
+shadow ray has no way through the glass.
+
 ### Test
 
 `--shadow-rays off` brings back milestone 1a. Both methods must give the same

@@ -191,6 +191,74 @@ shadow ray has no way through the glass.
 average image, which the tests check on a scene with lamps of different shapes,
 sizes and colors.
 
+## Milestone 2: the CUDA megakernel
+
+### How a GPU runs code
+
+A *kernel* is a function that the GPU runs many times at once. Each running copy is
+a *thread*. Threads are launched in *blocks*, and the hardware splits blocks into
+*warps* of 32 threads that run in step: all 32 execute the same instruction, each on
+its own data.
+
+If threads of one warp need different code, for example because one hit glass and
+another a wall, the warp runs both parts, one after the other, and the threads that
+do not need a part wait. This is *divergence*. The same happens when paths have
+different lengths: a warp is busy until its longest path ends.
+
+### One thread, one path (`src/gpu/megakernel.cu`)
+
+A "megakernel" does everything in one kernel: camera ray, intersections, materials
+and shadow rays. Each launch gives every pixel one thread, which traces one path and
+adds the result to its pixel. N samples per pixel take N launches.
+
+Within one launch, no two threads use the same pixel, so nothing has to be locked.
+The scene is only read. The ray, throughput and random generator are local variables,
+which each thread has its own copy of.
+
+Rejected: one launch whose threads loop over all samples. On a GPU that also drives
+the screen, Windows resets the device if one launch runs for more than about 2 seconds.
+
+`trace_path()` is the same code the CPU runs. The kernel only supplies what differs:
+which pixel to work on, where random numbers come from, and where the result goes.
+
+### Memory (`src/gpu/device_buffer.h`, `src/gpu/gpu_scene.h`)
+
+The GPU has its own memory. `DeviceBuffer` owns an array there and frees it
+automatically. `GpuScene` uploads the scene's lists and offers a `SceneView` that
+points to the copies.
+
+### Random numbers (`src/gpu/gpu_rng.h`)
+
+curand's Philox generator computes its n-th number directly from (seed, stream, n).
+Each pixel has its own stream and each sample its own section of 4096 numbers, more
+than the longest possible path can use. No generator state is stored between launches.
+
+Rejected: XORWOW, curand's default. Setting it up is slow, so its state would have to
+be saved for every pixel.
+
+`curand_uniform()` returns values in (0, 1], while the CPU generator returns [0, 1).
+The GPU version converts curand's raw integers the CPU's way, because "lamp number
+random * count" would run past the end of the list for a random number of exactly 1.
+
+### Timing
+
+Launching a kernel only puts it in a queue. `cudaDeviceSynchronize()` waits until the
+queue is empty, and the clock must not stop before that. The render time covers all
+launches but not uploading the scene or downloading the image.
+
+### Building with CUDA 12.9 on a newer system (`cmake/setup_cuda.cmake`)
+
+* CUDA 12.9 accepts GCC up to version 14, so CMake picks `g++-14` if the default is newer.
+* glibc 2.42 and newer declare functions that clash with CUDA's own (`rsqrt` and
+  others). `src/gpu/glibc_compat/math.h` hides glibc's versions from nvcc.
+
+### Tests (`tests/test_gpu.cpp`)
+
+The furnace tests again, plus a comparison with the CPU at two image sizes. CPU and
+GPU use different random numbers, so their images differ by noise. Noise shrinks as
+the sample count grows and mistakes do not, so the comparison uses many samples and a
+small limit.
+
 ## Scene format
 
 One item per line; `#` starts a comment. A material must be defined before use.

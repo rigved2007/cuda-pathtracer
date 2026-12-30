@@ -12,30 +12,33 @@ read: [docs/DESIGN.md](docs/DESIGN.md) explains every milestone alongside it.
 
 - [x] **1. CPU reference renderer**: spheres and triangles, matte, metal, glass and
   glowing materials, Russian roulette, shadow rays
-- [ ] 2. CUDA megakernel
+- [x] **2. CUDA megakernel**: the same path tracer on the GPU, one thread per path
 - [ ] 3. Meshes and a CPU-built SAH BVH
 - [ ] 4. LBVH built on the GPU
 - [ ] 5. Wavefront path tracer
 - [ ] 6. Benchmarks and profiling
 
-Only `--mode cpu --bvh none` works so far.
+`--mode cpu` and `--mode megakernel` work so far, both with `--bvh none`.
 
 ## Build and run
 
 Needs Linux (or WSL), CMake 3.25+, Ninja or Make, and a C++17 compiler with OpenMP.
+The GPU renderer also needs an NVIDIA GPU and the CUDA toolkit (developed with 12.9,
+which needs GCC 14 or older; `g++-14` is picked automatically if your default is
+newer). Without CUDA, only the CPU renderer is built.
 
 ```bash
 cmake -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
-./build/pt --scene scenes/cornell.scene --spp 256 --out cornell.png
+./build/pt --scene scenes/cornell.scene --mode megakernel --spp 1024 --out cornell.png
 ```
 
 | Option | Values | Default |
 |---|---|---|
 | `--scene` | scene file ([format](docs/DESIGN.md#scene-format)) | required |
 | `--spp` | samples per pixel | 64 |
-| `--mode` | `cpu` | `cpu` |
+| `--mode` | `cpu`, `megakernel` | `cpu` |
 | `--bvh` | `none` | `none` |
 | `--shadow-rays` | `on`, `off` | `on` |
 | `--seed` | whole number | 0 |
@@ -43,7 +46,7 @@ ctest --test-dir build --output-on-failure
 
 ## Results
 
-No benchmarks have been run yet. This table will only ever contain measured numbers.
+The benchmark suite (milestone 6) has not been run yet. This table will only ever contain measured numbers.
 
 | Scene | Triangles | Mode | BVH | Render ms | Mrays/s | BVH build ms |
 |---|---|---|---|---|---|---|
@@ -55,6 +58,7 @@ No benchmarks have been run yet. This table will only ever contain measured numb
 - C. Schlick, *An Inexpensive BRDF Model for Physically-based Rendering*, 1994
 - M. O'Neill, *PCG: A Family of Simple Fast Space-Efficient Statistically Good
   Algorithms for Random Number Generation*, 2014
+- J. Salmon et al., *Parallel Random Numbers: As Easy as 1, 2, 3* (Philox), 2011
 
 ## License
 

@@ -1,0 +1,21 @@
+# Checks that every push compiles, including the CUDA code. GitHub's machines have no
+# GPU, so nothing is rendered here.
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container: nvidia/cuda:12.9.2-devel-ubuntu24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: apt-get update && apt-get install -y cmake ninja-build
+      - name: Configure
+        # Without a GPU to detect, the target has to be named. 89 is the RTX 40 series.
+        run: cmake -G Ninja -B build -DCMAKE_CUDA_ARCHITECTURES=89
+      - name: Build
+        run: cmake --build build

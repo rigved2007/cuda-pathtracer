@@ -14,11 +14,8 @@ PathResult render_pixel(const Scene& scene, const SceneView& view, int x, int y,
     for (int sample = 0; sample < settings.samples_per_pixel; ++sample) {
         Pcg32 rng = make_sample_rng(settings.seed, static_cast<uint32_t>(y * scene.width + x),
                                     static_cast<uint32_t>(sample));
-        // Aiming at a random spot inside the pixel, not its center, smooths edges.
-        const float u = (x + rng.next_float()) / scene.width;
-        const float v = 1.0f - (y + rng.next_float()) / scene.height;  // Row 0 is the top.
-        const PathResult path =
-            trace_path(view, scene.camera.make_ray(u, v), settings.shadow_rays, rng);
+        const Ray ray = make_pixel_ray(scene.camera, scene.width, scene.height, x, y, rng);
+        const PathResult path = trace_path(view, ray, settings.shadow_rays, rng);
         total.color = total.color + path.color;
         total.ray_count += path.ray_count;
     }

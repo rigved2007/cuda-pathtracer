@@ -21,6 +21,15 @@ struct Camera {
     }
 };
 
+// A ray through a random spot inside pixel (x, y). Always using the pixel's center
+// instead would give jagged edges. Row 0 is the top of the image.
+template <typename Rng>
+PT_HD Ray make_pixel_ray(const Camera& camera, int width, int height, int x, int y, Rng& rng) {
+    const float u = (x + rng.next_float()) / width;
+    const float v = 1.0f - (y + rng.next_float()) / height;
+    return camera.make_ray(u, v);
+}
+
 inline Camera make_camera(Vec3 from, Vec3 at, Vec3 up, float vertical_fov_degrees, float aspect) {
     const Vec3 forward = normalize(at - from);
     const Vec3 right = normalize(cross(forward, up));

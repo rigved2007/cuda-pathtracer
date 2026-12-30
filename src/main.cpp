@@ -6,6 +6,9 @@
 #include "io/image.h"
 #include "render/cpu_renderer.h"
 #include "scene/scene_loader.h"
+#ifdef PT_HAS_CUDA
+#include "gpu/megakernel.h"
+#endif
 
 namespace {
 
@@ -63,12 +66,24 @@ Options parse_options(int argc, char** argv) {
 }
 
 void check_supported(const Options& options) {
-    if (options.mode == "megakernel") throw std::runtime_error("megakernel arrives in milestone 2");
     if (options.mode == "wavefront") throw std::runtime_error("wavefront arrives in milestone 5");
-    if (options.mode != "cpu") throw std::runtime_error("unknown mode '" + options.mode + "'");
+    if (options.mode != "cpu" && options.mode != "megakernel") {
+        throw std::runtime_error("unknown mode '" + options.mode + "'");
+    }
     if (options.bvh == "cpu_sah") throw std::runtime_error("cpu_sah arrives in milestone 3");
     if (options.bvh == "lbvh") throw std::runtime_error("lbvh arrives in milestone 4");
     if (options.bvh != "none") throw std::runtime_error("unknown bvh '" + options.bvh + "'");
+}
+
+RenderResult render(const Scene& scene, const Options& options) {
+    if (options.mode == "cpu") return render_cpu(scene, options.render);
+#ifdef PT_HAS_CUDA
+    if (!gpu_available()) throw std::runtime_error("no NVIDIA GPU found");
+    std::printf("gpu:     %s\n", gpu_name().c_str());
+    return render_megakernel(scene, options.render);
+#else
+    throw std::runtime_error("this build has no GPU support, because CUDA was not found");
+#endif
 }
 
 void run(const Options& options) {
@@ -76,7 +91,7 @@ void run(const Options& options) {
     std::printf("scene:   %zu spheres, %zu triangles, %dx%d\n", scene.spheres.size(),
                 scene.triangles.size(), scene.width, scene.height);
 
-    const RenderResult result = render_cpu(scene, options.render);
+    const RenderResult result = render(scene, options);
     const int samples = options.render.samples_per_pixel;
     const double paths = static_cast<double>(scene.width) * scene.height * samples;
     std::printf("render:  %.1f ms at %d spp\n", result.milliseconds, samples);
